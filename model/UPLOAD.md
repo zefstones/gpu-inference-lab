@@ -1,7 +1,12 @@
 # Publishing the pack to Hugging Face
 
-Nothing here has been uploaded. The 38 GB file leaves this machine only when the owner runs the commands below with
-their own token. Current Hub rules (checked 2026-12-06, docs.huggingface.co):
+**Status: uploaded 2026-12-06** to `looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3` (private, not gated), commits
+`87e6148` (card), `42d194c` (licence), `a4780c1` (checksums), `405c6c7` (pack). The Hub reports the file as
+38 071 502 743 bytes with LFS/xet oid `9853a63c06722dd7d2e62d87670207d07086fcbb4b5f54b91280cd7caffa0733`, which is
+the SHA256 of the local pack, so the bytes on the Hub are the bytes this repository describes. The commands below
+stay as the reproducible record and as the way to publish a future version.
+
+Current Hub rules (checked 2026-12-06, docs.huggingface.co):
 
 | Limit | Value |
 |---|---|
