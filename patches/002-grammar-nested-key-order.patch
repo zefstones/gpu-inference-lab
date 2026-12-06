@@ -1,0 +1,114 @@
+--- a/src/program/grammar/schema.cpp
++++ b/src/program/grammar/schema.cpp
+@@ -276,6 +276,23 @@
+     return true;
+ }
+ 
++void mark_any_order_node(SchemaNode& node) {
++    if ((node.kind == SchemaNode::Object || node.kind == SchemaNode::AllOf))
++        node.keys_any_order = true;
++    for (auto& prop : node.properties)
++        if (prop.schema) mark_any_order_node(*prop.schema);
++    if (node.additional_properties) mark_any_order_node(*node.additional_properties);
++    if (node.items) mark_any_order_node(*node.items);
++    for (auto& child : node.children)
++        if (child) mark_any_order_node(*child);
++}
++
++void mark_any_order(SchemaDocument& doc) {
++    if (doc.root) mark_any_order_node(*doc.root);
++    for (auto& kv : doc.refs)
++        if (kv.second) mark_any_order_node(*kv.second);
++}
++
+ }  // namespace
+ 
+ namespace {
+@@ -384,6 +401,7 @@
+                 if (!raw) {
+                     try {
+                         SchemaDocument d = build_schema_document(*ps, params);
++                        mark_any_order(d);
+                         value = c.add_schema(fn_id + "-" + m.first, *d.root);
+                     } catch (const std::exception& e) {
+                         err = "tools: " + nm->s + "." + m.first + ": " + e.what();
+--- a/src/program/grammar/schema_convert.cpp
++++ b/src/program/grammar/schema_convert.cpp
+@@ -929,7 +929,7 @@
+ 
+     std::string build_object_rule(const std::vector<std::pair<std::string, const SchemaNode*>>& properties,
+                                   const std::unordered_set<std::string>& required, const std::string& name,
+-                                  const SchemaNode* additional_properties) {
++                                  const SchemaNode* additional_properties, bool any_order) {
+         struct OptProp {
+             std::string name;
+             std::string kv_rule;
+@@ -965,6 +965,40 @@
+ 
+         if (required_kv_rules.empty() && optional_props.empty()) return "\"{\" space \"}\"";
+ 
++        // Adapt #1426's remaining-key states to include optional declared keys.
++        // Keep the existing ordered production for larger schemas.
++        if (any_order && properties.size() <= 4) {
++            const size_t required_mask = (size_t(1) << required_kv_rules.size()) - 1;
++            std::vector<std::string> keys = required_kv_rules;
++            std::string extra;
++            for (const auto& opt : optional_props) {
++                if (opt.is_additional) extra = opt.kv_rule;
++                else keys.push_back(opt.kv_rule);
++            }
++            const std::string prefix = name + (name.empty() ? "" : "-");
++            const std::string comma = " \",\" space ";
++            const size_t all = (size_t(1) << keys.size()) - 1;
++            std::vector<std::string> tails(all + 1);
++            for (size_t left = 0; left <= all; ++left) {
++                std::vector<std::string> next;
++                for (size_t i = 0; i < keys.size(); ++i) {
++                    const size_t bit = size_t(1) << i;
++                    if (left & bit) next.push_back(comma + keys[i] + tails[left ^ bit]);
++                }
++                std::string tail;
++                if (!extra.empty()) tail = "(" + comma + extra + ")* ";
++                if (!next.empty()) {
++                    tail += "(" + join(next, " | ") + ")";
++                    if (!(left & required_mask)) tail += "?";
++                }
++                if (!tail.empty()) tails[left] = " " + add_rule(prefix + "left" + std::to_string(left), tail);
++            }
++            std::vector<std::string> first;
++            for (size_t i = 0; i < keys.size(); ++i) first.push_back(keys[i] + tails[all ^ (size_t(1) << i)]);
++            if (!extra.empty()) first.push_back(extra + tails[all]);
++            return "\"{\" space (" + join(first, " | ") + ")" + (required_mask ? "" : "?") + " space \"}\"";
++        }
++
+         std::string rule = "\"{\" space ";
+         for (size_t i = 0; i < required_kv_rules.size(); i++) {
+             if (i > 0) rule += " \",\" space ";
+@@ -1123,7 +1157,7 @@
+             }
+         }
+         if (saw_object) {
+-            return add_rule(rule_name, build_object_rule(properties, required, name, nullptr));
++            return add_rule(rule_name, build_object_rule(properties, required, name, nullptr, schema.keys_any_order));
+         }
+         if (other_branches.empty()) {
+             return add_rule(rule_name, prim("value"));
+@@ -1231,7 +1265,7 @@
+                     properties.emplace_back(prop.name, prop.schema.get());
+                     if (prop.required) required.insert(prop.name);
+                 }
+-                return add_rule(rule_name, build_object_rule(properties, required, name, schema.additional_properties.get()));
++                return add_rule(rule_name, build_object_rule(properties, required, name, schema.additional_properties.get(), schema.keys_any_order));
+             }
+             case SchemaNode::Tuple: {
+                 const auto& items = schema.children;
+--- a/src/program/grammar/schema_internal.hpp
++++ b/src/program/grammar/schema_internal.hpp
+@@ -50,6 +50,7 @@
+     // Object
+     std::vector<SchemaProperty> properties;
+     SchemaPtr additional_properties;   ///< null when not allowed
++    bool keys_any_order = false;
+ };
+ 
+ struct SchemaDocument {

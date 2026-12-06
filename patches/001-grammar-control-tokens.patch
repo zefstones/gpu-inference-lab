@@ -1,0 +1,26 @@
+--- a/src/program/grammar/guard.cpp
++++ b/src/program/grammar/guard.cpp
+@@ -76,12 +76,20 @@
+                 else if (key == form.think_close) out.think_close = (int32_t) id;
+                 else if (key == form.answer_open) out.answer_open = (int32_t) id;
+             }
++            if (!blocks && (ty == 3 || ty == 4)) {
++                if (key == form.think_open) out.think_open = (int32_t) id;
++                else if (key == form.think_close) out.think_close = (int32_t) id;
++            }
++            // Qwen4's v3 vocabulary marks the tool delimiters as CONTROL.
++            // The lazy grammar needs their bytes to enter and leave a call.
++            if (ty == 3 && tool_form().trigger == "<tool_call>" &&
++                (key == "<tool_call>" || key == "</tool_call>")) {
++                b = key;
++                continue;
++            }
+             if (ty == 3 || ty == 5 || ty == 6) continue;   // control, unused and byte entries never appear as text
+             if (ty == 4) {
+                 b = key;   // an added token keeps its literal text
+-                if (blocks) continue;
+-                if (key == form.think_open) out.think_open = (int32_t) id;
+-                else if (key == form.think_close) out.think_close = (int32_t) id;
+                 continue;
+             }
+             for (size_t i = 0; i < key.size();) {

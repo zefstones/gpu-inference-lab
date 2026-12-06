@@ -1,0 +1,319 @@
+--- a/serve/config.py
++++ b/serve/config.py
+@@ -412,6 +412,9 @@
+         value = req.get(key)
+         if value is not None and not ok(value):
+             raise ValueError(f"{key}: expected {expected}, not {value!r}")
++    tt = req.get("thinking_temperature")
++    if tt is not None and not (_num(tt) and tt >= 0):
++        raise ValueError("thinking_temperature: expected a number >= 0")
+     rd = req.get("relaxed_drafting")
+     if rd is not None and rd is not False and not (_num(rd) and 0 <= rd <= 1):
+         raise ValueError(f"relaxed_drafting: expected false or a number 0..1, not {rd!r}")
+--- a/serve/api/responses.py
++++ b/serve/api/responses.py
+@@ -423,6 +423,7 @@
+             "previous_response_id": None,
+             "reasoning": {"effort": reasoning.get("effort"), "summary": reasoning.get("summary")},
+             "store": False, "temperature": req.get("temperature"),
++            "thinking_temperature": req.get("thinking_temperature"),
+             "text": req.get("text") if isinstance(req.get("text"), dict) else {"format": {"type": "text"}},
+             "tool_choice": req.get("tool_choice", "auto"), "tools": req.get("tools") or [],
+             "top_p": req.get("top_p"), "top_logprobs": req.get("top_logprobs"), "truncation": "disabled", "usage": None, "user": None,
+--- a/serve/prompt.py
++++ b/serve/prompt.py
+@@ -11,6 +11,7 @@
+ 
+ CTX_SLACK = 8               # the engine rejects prompt + max_new + 8 > context
+ REPLY_KEY = "_reply"        # sampling key: the prompt's token count where the reply this request continues begins
++PHASE_STOP_KEY = object()   # internal sampling key, unavailable as an HTTP field
+ 
+ 
+ def room_error(n: int, ctx: int) -> ValueError:
+--- a/serve/engine/process.py
++++ b/serve/engine/process.py
+@@ -56,7 +56,7 @@
+ from serve.engine.flags import flag_value
+ from serve.engine.errors import EngineDied, EngineError, EngineSilent, EngineStartError, EngineStuck, WakeBlocked, split_err
+ from serve.engine.slots import AdmissionQueue
+-from serve.prompt import REPLY_KEY, PromptText, room_error
++from serve.prompt import PHASE_STOP_KEY, REPLY_KEY, PromptText, room_error
+ from serve.util import vram
+ from serve.util.console import tagged
+ from serve.util.loglevel import STAMP_FORMAT, unstamp
+@@ -900,6 +900,8 @@
+         t = sampling.get("temperature")
+         if _number(t) and float(t) > 0.0:
+             keys += f" temperature={float(t)!r}"
++        if (phase_stop := sampling.get(PHASE_STOP_KEY)) is not None:
++            keys += f" phase_stop={int(phase_stop)}"
+         tp = sampling.get("top_p")
+         if _number(tp):
+             keys += f" top_p={float(tp)!r}"
+--- a/serve/service.py
++++ b/serve/service.py
+@@ -20,7 +20,7 @@
+ from serve.util.logbuf import LogBuffer
+ from serve.security import LOOPBACK_NAMES
+ from serve.models import Dialect, dialect_for
+-from serve.prompt import CTX_SLACK, REPLY_KEY, PromptText, overflow_error, room_error
++from serve.prompt import CTX_SLACK, PHASE_STOP_KEY, REPLY_KEY, PromptText, overflow_error, room_error
+ from serve.util.text import Detokenizer, StopMatcher, control_literals, stop_strings
+ from serve.engine.image_source import USAGE as IMAGE_USAGE, VIDEO as VIDEO_KIND, ImageRefused, ImageSources
+ from serve.engine.vision import IMAGE_WAITING_BYTES, VIDEO_MAX_TOKENS, VIDEO_REQUEST_BYTES, Vision
+@@ -1495,6 +1495,20 @@
+         budget_asked = budget           # the request's own budget, before the answer room
+         budget_req = sampling
+         budget_ready = False
++        thinking_temperature = (sampling or {}).get("thinking_temperature")
++        phase_stop = None
++        phase_closed = False
++        if thinking_temperature is not None:
++            if self.dialect.name != "qwen":
++                raise ValueError("thinking_temperature requires the Qwen template")
++            if (sampling or {}).get("temperature") is None:
++                sampling = {**(sampling or {}), "temperature": 0.6}
++            if thinking:
++                marker = self.dialect.reasoning_close.strip()
++                token = self.tok.encode(marker, parse_special=True)
++                if len(token) != 1 or getattr(self.tok, "special_tokens", {}).get(marker) != token[0]:
++                    raise ValueError("thinking_temperature requires a single special reasoning-close token")
++                phase_stop = token[0]
+         if self.sampling_defaults:     # the request's own fields win
+             req_values = {k: v for k, v in (sampling or {}).items() if v is not None}
+             sampling = {**self.sampling_defaults, **req_values}
+@@ -1668,14 +1682,16 @@
+                             budget = self.answer_budget(budget_req, max_new, budget)
+                             budget_ready = True
+                         cap = max_new - n
+-                        may_think = parser.state == "reasoning" or (
+-                            self.dialect.thinks_in_blocks and parser.state == "between" and thought == 0 and not answered)
++                        may_think = not phase_closed and (parser.state == "reasoning" or (
++                            self.dialect.thinks_in_blocks and parser.state == "between" and thought == 0 and not answered))
+                         capped = bool(budget) and may_think and budget - thought < cap
+                         if capped:
+                             cap = max(1, budget - thought)
+-                        gen = self.engine.generate(prompt, cap, sampling, cancel, embeddings=emb,
++                        draw_sampling = sampling if phase_stop is None else {
++                            **sampling, "temperature": thinking_temperature, PHASE_STOP_KEY: phase_stop}
++                        gen = self.engine.generate(prompt, cap, draw_sampling, cancel, embeddings=emb,
+                                                    session=session, **more) if emb \
+-                            else self.engine.generate(prompt, cap, sampling, cancel, session=session, **more)
++                            else self.engine.generate(prompt, cap, draw_sampling, cancel, session=session, **more)
+                         n_pass0 = n
+                         seg, wrap, leaving = [], False, False   # this pass's tokens; budget reached; consumer left
+                         over = False                    # the budget was reached in a pass it does not cap: stopping soon
+@@ -1685,6 +1701,7 @@
+                         resumed = False                 # stopped for answer now, but not at a point to close: go on
+                         ended_thinking = False          # the turn ended inside the thinking
+                         opens = False                   # the thinking is over: write the forced call's opening
++                        phase_hit = False
+                         try:
+                             # a held-back tool argument can leave the stream silent for long: ping after a quiet spell
+                             last_out = time.monotonic()
+@@ -1736,6 +1753,9 @@
+                                     break
+                                 raw_ids.append(t)
+                                 seg.append(t)
++                                if phase_stop is not None and t == phase_stop:
++                                    phase_stop, phase_hit = None, True
++                                    phase_closed = True
+                                 if parser.state == "reasoning":
+                                     run_n = run_n + 1 if t == run_id else 1
+                                     run_id = t
+@@ -1784,7 +1804,7 @@
+                                 if one_call and any(ev.kind == "tool_call" for ev in evs):
+                                     finish = "stop"         # no second call after a forced one
+                                     break
+-                                if budget and parser.state == "reasoning":
++                                if budget and not phase_closed and parser.state == "reasoning":
+                                     thought += 1
+                                     # only at a clean point: no held tag or split character; a pass the budget caps
+                                     # drains to its own DONE/BDONE and wraps after it (below)
+@@ -1870,17 +1890,19 @@
+                             if prompt_ms0 is not None:
+                                 with self.status_lock:
+                                     st["prompt_ms"] = prompt_ms0
+-                        if drained and capped and not wrap and n - n_pass0 >= cap and n < max_new and not cancel.is_set():
++                        if drained and capped and not phase_hit and not wrap and n - n_pass0 >= cap and n < max_new and not cancel.is_set():
+                             if parser.state == "reasoning" and thought >= budget and not parser.buf and not detok.pending():
+                                 wrap = True             # the budget's last token: close the thinking
+                             else:                       # a split tag or character, or the thinking ended on it
+                                 resumed = True
+-                        if drained and soft is not None and soft.is_set() and n < max_new and not cancel.is_set():
++                        if drained and not phase_hit and soft is not None and soft.is_set() and n < max_new and not cancel.is_set():
+                             if parser.state == "reasoning" and not parser.buf and not detok.pending():
+                                 wrap = True
+                                 asked = not over
+                             else:                       # a split tag or character, or the thinking ended meanwhile
+                                 resumed = True
++                        if drained and phase_hit and n < max_new and finish != "stop":
++                            resumed = True
+                         if not (wrap or opens or ended_thinking or resumed) or cancel.is_set():
+                             break
+                         # budget reached or turn ended in thinking: close it and continue; the next prompt extends this
+@@ -1933,6 +1955,9 @@
+                             if max_new - n - len(extra) < 1:
+                                 break                   # no room for the call: "length"
+                         for t in extra:
++                            if phase_stop is not None and t == phase_stop:
++                                phase_stop = None
++                                phase_closed = True
+                             n += 1
+                             raw_ids.append(t)
+                             thinking_n += parser.state == "reasoning"
+--- a/src/program/serve/request.hpp
++++ b/src/program/serve/request.hpp
+@@ -19,6 +19,7 @@
+     char* endp{};
+     long long max_new{};
+     float req_temperature{};
++    int32_t req_phase_stop = -1;  ///< stop this pass at the committed sampling boundary
+     float req_top_p{};
+     int req_top_k{};
+     unsigned long long req_seed{};
+--- a/src/program/serve/request_parse.cpp
++++ b/src/program/serve/request_parse.cpp
+@@ -24,6 +24,7 @@
+     // penalty_last_n=N, penalty_repeat=F, penalty_freq=F, penalty_present=F, seed=N (text requests
+     // only).  Absent keys keep today's behavior: greedy, no penalties.
+     req_temperature = 0.0f;
++    req_phase_stop = -1;
+     req_top_p = 1.0f;
+     req_top_k = 0;    // absent: no top-k limit (the whole vocabulary)
+     req_seed = 0;
+@@ -65,6 +66,7 @@
+             else if (key == "gprompt") req_gprompt = std::atoll(tok.c_str() + eq + 1);
+             else if (key == "cvec") req_cvec = std::atoi(tok.c_str() + eq + 1);
+             else if (key == "temperature") req_temperature = fv;
++            else if (key == "phase_stop") req_phase_stop = std::atoi(tok.c_str() + eq + 1);
+             else if (key == "top_p") req_top_p = fv;
+             else if (key == "top_k") req_top_k = std::atoi(tok.c_str() + eq + 1);
+             else if (key == "min_p") req_min_p = fv;
+@@ -87,6 +89,7 @@
+     // a sampling value out of range is refused, never changed (the server refuses it first: config.checked_sampling)
+     const char* bad = nullptr;
+     if (!std::isfinite(req_temperature) || req_temperature < 0.0f) bad = "temperature: a number >= 0";
++    else if (req_phase_stop < -1 || req_phase_stop >= runtime_.n_vocab) bad = "phase_stop: token outside vocabulary";
+     else if (!(req_top_p > 0.0f && req_top_p <= 1.0f)) bad = "top_p: 0 < top_p <= 1";
+     else if (req_top_k < -1) bad = "top_k: an integer >= 0 (0 or -1 = off)";
+     else if (!(req_min_p >= 0.0f && req_min_p <= 1.0f)) bad = "min_p: 0 <= min_p <= 1";
+--- a/src/program/serve/reply_rows.hpp
++++ b/src/program/serve/reply_rows.hpp
+@@ -20,16 +20,23 @@
+     int keep = 0;        ///< rows the session keeps: commit `keep`, then the next token is picks[keep - 1] at p + keep
+ };
+ 
++inline int phase_prefix_end(const int32_t* picks, int first, int last, int32_t phase_stop) {
++    for (int i = first; i <= last; ++i)
++        if (picks[i] == phase_stop) return i;
++    return last;
++}
++
+ /// `picks`: the window's picks; rows before `e0` are prompt rows (their picks are not sent); `a`: the last accepted
+ /// row; `produced` picks sent before this window, at most `max_new` in all; `scored`: a teacher-forced (PPL) window,
+ /// which keeps every row and ends nothing.
+ inline ReplyRows reply_rows(const int32_t* picks, int e0, int a, int64_t produced, int64_t max_new,
+-                            const std::vector<int64_t>& eos_ids, bool scored) {
++                            const std::vector<int64_t>& eos_ids, bool scored, int32_t phase_stop = -1) {
+     ReplyRows r;
+     bool eos = false;
+     for (int i = e0; i <= a && produced + r.emit < max_new && !eos; ++i) {
+         ++r.emit;
+-        eos = !scored && std::find(eos_ids.begin(), eos_ids.end(), (int64_t) picks[i]) != eos_ids.end();
++        eos = !scored && ((phase_stop >= 0 && picks[i] == phase_stop) ||
++                         std::find(eos_ids.begin(), eos_ids.end(), (int64_t) picks[i]) != eos_ids.end());
+     }
+     r.ends = !scored && r.emit > 0 && (eos || produced + r.emit >= max_new);
+     r.keep = r.ends ? e0 + r.emit : a + 1;
+--- a/src/program/serve/decode_loop.hpp
++++ b/src/program/serve/decode_loop.hpp
+@@ -91,6 +91,8 @@
+         } else if constexpr (kSpec) {
+             a = b.accept_drafts(T);
+         }
++        if (req_phase_stop >= 0 && ppl == nullptr)
++            a = phase_prefix_end(outv.data(), e0, a, req_phase_stop);
+         if (gguard != nullptr && gguard->on()) {
+             // the first generated token the grammar refuses is drawn again under the grammar's mask, and the window
+             // ends there; with no token allowed at all the reply ends after this window, as an error
+@@ -147,7 +149,7 @@
+         const Clock::time_point tw1 = Clock::now();
+         // the picks this window sends and the rows it keeps: a window that ends the reply keeps no row past its
+         // last pick, and that pick is the next token, as at any window's end
+-        const ReplyRows rr = reply_rows(outv.data(), e0, a, produced_n, max_new, eos_ids, ppl != nullptr);
++        const ReplyRows rr = reply_rows(outv.data(), e0, a, produced_n, max_new, eos_ids, ppl != nullptr, req_phase_stop);
+         const int keep = rr.keep;
+         // the draft launches first; the commit, the adaptive round and the output go in its shadow
+         const bool will_draft = !rr.ends && produced_n + rr.emit < max_new;
+@@ -174,8 +176,8 @@
+                 basalt::core::progress_beat();
+                 ++produced_n;
+                 b.on_token(outv[(size_t) i]);
+-                eos = ppl == nullptr &&
+-                      std::find(eos_ids.begin(), eos_ids.end(), (int64_t) outv[(size_t) i]) != eos_ids.end();
++                eos = ppl == nullptr && ((req_phase_stop >= 0 && outv[(size_t) i] == req_phase_stop) ||
++                      std::find(eos_ids.begin(), eos_ids.end(), (int64_t) outv[(size_t) i]) != eos_ids.end());
+             }
+             std::fflush(stdout);
+         };
+--- a/src/program/serve/state.hpp
++++ b/src/program/serve/state.hpp
+@@ -316,6 +316,7 @@
+         // scanned, the first refused one is resampled under the mask, and the segment ends there
+         std::unique_ptr<basalt::program::grammar::Guard> guard;
+         int lp_top = -1;   ///< the request's logprobs=K: a BP line ahead of the BT line for every kept pick (-1: off)
++        int32_t phase_stop = -1;
+         // the drafter's side of the slot: the drafts its session left for the slot's next window and their chances, its
+         // prompt-lookup history and last proposal
+         int32_t dr[basalt::spec::DraftPolicy::kMaxT] = {};
+--- a/src/program/serve/request_finish.cpp
++++ b/src/program/serve/request_finish.cpp
+@@ -143,6 +143,7 @@
+             sl.cvec = runtime_.cvec_cached;
+             sl.imgs = runtime_.live_imgs;
+             sl.lp_top = req_logprobs;
++            sl.phase_stop = req_phase_stop;
+                             sl.guard = std::move(gguard);   // the request's grammar, already past the tokens the request decoded here
+             // the slot keeps its conversation's longest checkpoint (its next turn) and its shortest (the
+             // system prompt, which other requests may share)
+--- a/src/program/serve/batch_round.cpp
++++ b/src/program/serve/batch_round.cpp
+@@ -3,6 +3,7 @@
+ // accepted drafts, grammar, logprobs, tokens out and next drafts.
+ #include "batch_plan.hpp"
+ #include "logprobs.hpp"
++#include "reply_rows.hpp"
+ #include "state.hpp"
+ 
+ #include "basalt/protocol.hpp"
+@@ -149,6 +150,7 @@
+     std::vector<int32_t>& out_ = w.out;
+     int a = 0;
+     while (a < T - 1 && win_[(size_t) a + 1] == out_[(size_t) a]) ++a;
++    if (sl.phase_stop >= 0) a = phase_prefix_end(out_.data(), 0, a, sl.phase_stop);
+     if (sl.guard != nullptr && sl.guard->on()) {
+         // the first pick the grammar refuses is drawn again under its mask, and the window ends there; with no token
+         // allowed at all the slot ends after it, as an error
+@@ -199,7 +201,8 @@
+         sl.x = y;
+         if (sl.sfx) sl.sfx->append(y);
+         line += " " + std::to_string(y);
+-        const bool eos = std::find(o.eos_ids.begin(), o.eos_ids.end(), (int64_t) y) != o.eos_ids.end();
++        const bool eos = (sl.phase_stop >= 0 && y == sl.phase_stop) ||
++                         std::find(o.eos_ids.begin(), o.eos_ids.end(), (int64_t) y) != o.eos_ids.end();
+         fin = eos ? "stop" : sl.stop ? "cancel" : sl.produced >= sl.max_new || sl.p + 2 > ctx ? "length" : nullptr;
+     }
+     if (grammar_dead) fin = "error";
+--- a/src/models/qwen4exp/serve/qfn_decode.cpp
++++ b/src/models/qwen4exp/serve/qfn_decode.cpp
+@@ -338,7 +338,8 @@
+             bool eos_h = false;
+             for (int i = e0; i <= a && produced_n + n_emit_h < max_new && !eos_h; ++i) {
+                 ++n_emit_h;
+-                eos_h = std::find(runtime_.o.eos_ids.begin(), runtime_.o.eos_ids.end(), (int64_t) outv[(size_t) i]) != runtime_.o.eos_ids.end();
++                eos_h = (req_phase_stop >= 0 && outv[(size_t) i] == req_phase_stop) ||
++                        std::find(runtime_.o.eos_ids.begin(), runtime_.o.eos_ids.end(), (int64_t) outv[(size_t) i]) != runtime_.o.eos_ids.end();
+             }
+             hold = a == T - 1 && outv[(size_t) a] == win_b[0] && !eos_h && produced_n + n_emit_h < max_new && !runtime_.halted();
+             if (!hold && !cv->pair_miss(*ov, runtime_.win_pool_fn, user_o, runtime_.err)) {

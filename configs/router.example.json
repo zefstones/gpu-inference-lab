@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "server": {
+    "host": "127.0.0.1",
+    "port": 18246,
+    "lazy": true,
+    "request-lines": true
+  },
+  "engine": {
+    "expert-profile": "./profiles/qwen4-41x256.prof",
+    "pool-workers": 8,
+    "resident-experts": true,
+    "ple-io": "direct",
+    "ram-reserve-mib": 6144,
+    "vram-reserve-mib": 2304,
+    "parallel": 1,
+    "idle-unload": 600,
+    "fit-max-tokens": true
+  },
+  "models": [
+    {"alias": "Qwen4-FAST", "model": "./models/Qwen4-v3.basalt", "max-context": 16384, "kv": "int8", "spec": 2, "vision": "dynamic"},
+    {"alias": "Qwen4-BALANCED", "model": "./models/Qwen4-v3.basalt", "max-context": 32768, "kv": "k8v4", "spec": 8, "vision": "dynamic"},
+    {"alias": "Qwen4-LONG", "model": "./models/Qwen4-v3.basalt", "max-context": 262144, "kv": "k8v4", "spec": 4},
+    {"alias": "Qwen4-ULTRA-512K", "model": "./models/Qwen4-v3.basalt", "max-context": 524288, "kv": "k8v4", "spec": 0,
+     "conversation-cache-dir": "./sessions", "conversation-cache-disk-mib": 16384,
+     "conversation-cache-mib": 0, "conversation-cache-min-free-mib": 6144},
+    {"alias": "Qwen4-ULTRA-768K", "model": "./models/Qwen4-v3.basalt", "max-context": 786432, "kv": "q4_0", "spec": 0},
+    {"alias": "Qwen4-ULTRA-1M", "model": "./models/Qwen4-v3.basalt", "max-context": 1048576, "kv": "q4_0", "spec": 0},
+    {"alias": "Qwen4-HYBRID-32K", "model": "./models/Qwen4-v3.basalt", "max-context": 32768, "kv": "k8v4", "spec": 2,
+     "expert-profile": "./profiles/qwen4-40x256.prof", "expert-cache": 3800,
+     "resident-budget-gib": 9.5, "adapt-every": 1000000, "adapt-swaps": 1}
+  ]
+}

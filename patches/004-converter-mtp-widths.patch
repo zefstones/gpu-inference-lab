@@ -1,0 +1,108 @@
+diff --git a/tools/convert/model_sections.py b/tools/convert/model_sections.py
+index 180c515..3fa39f0 100644
+--- a/tools/convert/model_sections.py
++++ b/tools/convert/model_sections.py
+@@ -550,6 +550,14 @@ class Mtp:
+         for n in MTP_EXPERTS:
+             if n not in self.manifest:
+                 raise ConvertError(f"{mf}: tensor {n} is missing")
++        # The drafter's widths are the checkpoint's, not one model's: Qwen3.8-Flash-Next has 512 experts of
++        # h=2560, ff=640, Qwen4-35B-A3B has 256 of h=2048, ff=512. gate_up is [ne, 2*ff, h], down [ne, h, ff].
++        gu_shape, dn_shape = (self.manifest[n]["shape"] for n in MTP_EXPERTS)
++        if len(gu_shape) == 3 and len(dn_shape) == 3 and gu_shape[0] == dn_shape[0] \
++                and gu_shape[2] == dn_shape[1] and dn_shape[2] == gu_shape[1] // 2:
++            self.ne, self.h, self.ff = gu_shape[0], gu_shape[2], dn_shape[2]
++        else:
++            self.ne, self.h, self.ff = MTP_NE, MTP_H, MTP_FF
+         self.dense_lines: list[str] = []
+         self.dense_bytes = 0
+ 
+@@ -608,19 +616,20 @@ class Mtp:
+ 
+     @property
+     def n_expert(self) -> int:
+-        return MTP_NE
++        return self.ne
+ 
+     @property
+     def expert_bytes(self) -> int:
+-        return MTP_NE * 3 * (MTP_H * MTP_FF * 18 // 64)
++        return self.ne * 3 * (self.h * self.ff * 18 // 64)
+ 
+     def expert_chunks(self, pool=None, depth: int = 16):
+-        """512 blobs, one per expert; each expert is quantized to Q2_0 on its own, so the memory stays small."""
++        """One blob per expert; each expert is quantized to Q2_0 on its own, so the memory stays small."""
+         gu_t, dn_t = (self.manifest[n] for n in MTP_EXPERTS)
+-        if gu_t["shape"] != [MTP_NE, 2 * MTP_FF, MTP_H] or dn_t["shape"] != [MTP_NE, MTP_H, MTP_FF]:
+-            raise ConvertError(f"unexpected drafter expert shapes {gu_t['shape']} {dn_t['shape']}")
++        if gu_t["shape"] != [self.ne, 2 * self.ff, self.h] or dn_t["shape"] != [self.ne, self.h, self.ff]:
++            raise ConvertError(f"unexpected drafter expert shapes {gu_t['shape']} {dn_t['shape']} "
++                               f"for geometry {self.ne}x{self.h}x{self.ff}")
+         gu_path, dn_path = str(self.src / gu_t["file"]), str(self.src / dn_t["file"])
+-        jobs = ((gu_path, dn_path, MTP_H, MTP_FF, e) for e in range(MTP_NE))
++        jobs = ((gu_path, dn_path, self.h, self.ff, e) for e in range(self.ne))
+         if pool is not None:
+             yield from bounded_imap(pool, _mtp_expert_job, jobs, depth)
+             return
+diff --git a/tools/convert/mtp_fetch.py b/tools/convert/mtp_fetch.py
+index 64162d8..30fc72f 100644
+--- a/tools/convert/mtp_fetch.py
++++ b/tools/convert/mtp_fetch.py
+@@ -263,11 +263,33 @@ def fetch(out, only):
+         json.dump(manifest, f, indent=1)
+ 
+ 
++def verify_manifest(out):
++    """Names of the manifest's tensors whose file is missing, wrongly sized or does not match its recorded SHA256.
++    Used for a repository other than the pinned one, whose tensors have no table here."""
++    manifest = os.path.join(out, "mtp-manifest.json")
++    if not os.path.exists(manifest):
++        return ["(no mtp-manifest.json: run fetch)"]
++    try:
++        with open(manifest, encoding="utf-8") as f:
++            entries = json.load(f)
++    except ValueError:
++        return ["(mtp-manifest.json is not JSON)"]
++    bad = []
++    for entry in entries:
++        name, path = entry.get("name"), os.path.join(out, entry.get("file") or "")
++        if not os.path.isfile(path) or os.path.getsize(path) != entry.get("bytes") \
++                or sha256_of(path) != entry.get("sha256"):
++            bad.append(name)
++    return bad
++
++
+ def verify(out):
+     """Names of fetched tensors that are missing or wrong against SHA256 ([] if right or nothing to check).
+     Verdicts are cached in tensors/verified.json by size and mtime."""
+     tdir = os.path.join(out, "tensors")
+-    if not pinned() or not os.path.isdir(tdir):
++    if not pinned():
++        return verify_manifest(out) if os.path.isdir(out) else []
++    if not os.path.isdir(tdir):
+         return []
+     stamp_path = os.path.join(tdir, "verified.json")
+     try:
+@@ -296,15 +318,21 @@ def verify(out):
+ 
+ 
+ def main():
++    global REVISION, REPO
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     ap.add_argument("cmd", choices=["inventory", "fetch", "verify"])
+     ap.add_argument("--out", required=True)
+     ap.add_argument("--only")
++    ap.add_argument("--repo", help="read the tensors from this repository instead of the pinned "
++                                    "Qwen/Qwen3.8-Flash-Next checkpoint (e.g. Qwen/Qwen4-35B-A3B). Its tensors are not "
++                                    "checked against the table above, which is that checkpoint's; `verify` checks "
++                                    "them against the manifest fetch writes")
+     ap.add_argument("--revision", help="read this revision of the checkpoint instead of the pinned one (e.g. main); "
+                                        "its tensors are not hash-checked")
+     a = ap.parse_args()
++    if a.repo:
++        REPO = HF_ENDPOINT + "/" + a.repo.strip().strip("/") + "/resolve/%s/" % REVISION
+     if a.revision:
+-        global REVISION, REPO
+         REVISION = a.revision
+         REPO = REPO.replace("/resolve/%s/" % PINNED_REVISION, "/resolve/%s/" % a.revision)
+     if a.cmd == "verify":                           # offline
