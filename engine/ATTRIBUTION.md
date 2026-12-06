@@ -12,6 +12,7 @@ One rule: something is ours only when we made it. Everything else is named with 
 | Qwen4-35B-A3B weights | Qwen team, Alibaba (base model) | Apache-2.0 | Yes, inside the pack |
 | UD-Q4_K_XL quantisation | Unsloth - https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF, revision `85a51187d937d87d799be9a10fa30732ee31432c` | Apache-2.0 | Yes, inside the pack |
 | MTP head | Qwen4's own MTP block, 31 tensors, taken from the BF16 checkpoint and verified shape by shape (31/31) | Apache-2.0 | Yes, `mtp/*` sections |
+| PLE (per-layer embeddings: `ple`, `ple_conv`, `ple_key`, `ple_norm_*`, `ple_value`) and the `hc8` block | Qwen4's own tensors, carried through the same conversion from the same GGUFs | Apache-2.0 | Yes, inside the pack |
 | Vision tower (`vision/mmproj`, 902 821 632 bytes) | Qwen4's own mmproj, clip GGUF v3, 334 tensors, `clip.projector_type=qwen3vl_merger`; extracted byte-for-byte from a published Basalt-format pack | Apache-2.0 | Yes |
 | `vision/text_vocab` | Built locally by the Basalt converter from the same GGUFs, so the image markers use this pack's own tokenizer | Apache-2.0 (derived) | Yes |
 | Pack format, converter (`convert.py --compat-bf16 --no-vision`) | Basalt project | MIT | Conversion done here; converter not shipped |

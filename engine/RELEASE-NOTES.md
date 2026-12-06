@@ -15,7 +15,7 @@ gpu-inference-lab-engine-win-x64-cuda13-v1/
   opencode.json                  OpenCode provider entry for the local endpoint
   README.md  DEPENDENCIES.md  LIMITATIONS.md  ATTRIBUTION.md
   LICENSES/                      MIT, Apache-2.0, third-party notices
-  checksums/SHA256SUMS           186 files
+  checksums/SHA256SUMS           187 files
   models/                        put the .basalt pack here
 ```
 
@@ -71,7 +71,7 @@ floor is a launcher option instead of a second binary.
 
 ## Checksums
 
-`checksums/SHA256SUMS` covers the 186 files in the archive (not itself). Verify after unpacking:
+`checksums/SHA256SUMS` covers the 187 files in the archive (not itself). Verify after unpacking:
 
 ```powershell
 Get-Content .\checksums\SHA256SUMS | ForEach-Object {

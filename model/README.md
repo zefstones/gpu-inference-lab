@@ -65,6 +65,7 @@ machine, mostly single end-to-end runs. These are not promises for other hardwar
 | Transformer weights | Qwen4-35B-A3B, Qwen team (Alibaba) | Apache-2.0 |
 | Quantisation (UD-Q4_K_XL) | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF), revision `85a51187d937d87d799be9a10fa30732ee31432c` | Apache-2.0 |
 | MTP head | Qwen4's own MTP block, 31 tensors from the BF16 checkpoint, verified shape by shape | Apache-2.0 |
+| PLE (per-layer embeddings) and `hc8` | Qwen4's own tensors, carried through the same conversion | Apache-2.0 |
 | Vision tower (`vision/mmproj`) | Qwen4's own mmproj (clip GGUF v3, 334 tensors), extracted byte-for-byte | Apache-2.0 |
 | `vision/text_vocab` | Rebuilt from the same GGUFs so image markers use this pack's tokenizer | Apache-2.0 |
 | Pack format and converter | Basalt project, converter `convert.py --compat-bf16 --no-vision` | MIT |
