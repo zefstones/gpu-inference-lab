@@ -1,13 +1,61 @@
 # GPU Inference Lab — Qwen4 on Consumer Ada
 
+<p align="center">
+  <a href="https://huggingface.co/looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3"><img src="https://img.shields.io/badge/%F0%9F%A4%97_Download_Model-38.07_GB-FFD21E?style=for-the-badge" alt="🤗 Download Model — 38.07 GB"></a>
+  <a href="https://github.com/zefstones/gpu-inference-lab/releases/tag/engine-v1"><img src="https://img.shields.io/badge/%E2%9A%A1_Download_Portable_Engine-62.59_MB-2ea44f?style=for-the-badge" alt="⚡ Download Portable Engine — 62.59 MB"></a>
+</p>
+
 **35B MoE · 16 GB VRAM · 32 GB RAM · up to 1M context**
 
-Repository: https://github.com/zefstones/gpu-inference-lab
+🤗 **[Model pack on Hugging Face](https://huggingface.co/looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3)** · ⚡ **[Portable engine release](https://github.com/zefstones/gpu-inference-lab/releases/tag/engine-v1)** · Repository: https://github.com/zefstones/gpu-inference-lab
 
 Qwen4-35B-A3B (`qwen4exp`, 40 layers, 256 experts top-8) running locally on a single consumer
 NVIDIA Ada card with the [Basalt](https://github.com/jesdga95/basalt) engine, adapted and tuned
 on an RTX 4060 Ti 16 GB. This repository is a research record: patches, configuration, measurements
 and negative results. It is not a product and comes with no support commitment.
+
+## Quick start
+
+Two downloads and one command. Nothing is compiled and nothing is converted on your side; this path was run on the
+reference machine with the archive unpacked in a separate folder (details in `engine/RELEASE-NOTES.md`).
+
+1. **Model pack - 38.07 GB** (one file): 🤗 [looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3](https://huggingface.co/looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3)
+   `Qwen4-35B-A3B-UD-Q4_K_XL-v3.basalt`, 38 071 502 743 bytes, SHA256 `9853a63c06722dd7d2e62d87670207d07086fcbb4b5f54b91280cd7caffa0733`.
+   This is a ready-to-run pack for the Basalt engine, not a universal GGUF and not a model we trained.
+2. **Portable engine - 62.59 MB**: ⚡ [engine-v1 release](https://github.com/zefstones/gpu-inference-lab/releases/tag/engine-v1)
+   `gpu-inference-lab-engine-win-x64-cuda13-v1.zip`, 62 588 348 bytes, SHA256 `b56e925a9c72d1b1a5e9c7382b138369c0d325e0d4c8fdb7fc51efcdac97563b`, 187 files with `checksums/SHA256SUMS`.
+   Unpack it into a folder of your choice and keep the layout: `bin\basalt.exe` finds `serve\` next to itself.
+3. **Once**: `.\setup.ps1` - creates `runtime\venv` and installs `requirements.txt` there (needs network; nothing system-wide).
+4. **Put the pack in `models\`**, then start the engine:
+
+   ```powershell
+   .\start.ps1                       # pack from models\, server on http://127.0.0.1:18246/v1
+   .\start.ps1 -Model D:\Qwen4\Qwen4-35B-A3B-UD-Q4_K_XL-v3.basalt -Port 18247
+   ```
+
+5. **Connect a client**: `http://127.0.0.1:18246/v1` is OpenAI-compatible; `engine/opencode.json` is a ready
+   OpenCode provider entry. The engine loads one profile at a time, on first request, and unloads it when idle.
+
+**Requirements** (the measured machine, nothing else is verified): RTX 4060 Ti 16 GB, Ryzen 7 7800X3D, 32 GB DDR5,
+NVMe SSD, Windows 11, driver 616.64, CUDA 13 runtime libraries (`cublas64_13.dll`), Microsoft VC++ 2015-2022 x64,
+Python 3.12+, a system-managed pagefile, about 45 GB of free disk for the pack plus up to 16 GB for parked 512K
+conversations. Details: `engine/DEPENDENCIES.md`; failure modes: `engine/README.md#troubleshooting`.
+
+**The seven profiles** - one physical pack, seven launch configurations, all on `127.0.0.1`:
+
+| Profile | Context | KV | MTP | Vision | Use it for |
+|---|---:|---|---:|---|---|
+| `Qwen4-FAST` | 16 384 | `int8` | 2 | dynamic | short tasks, maximum speed (99.6 tok/s decode, code) |
+| `Qwen4-BALANCED` | 32 768 | `k8v4` | 3 | dynamic | everyday work, images (114.3 tok/s, JSON) |
+| `Qwen4-LONG` | 262 144 | `k8v4` | 4 | off | long documents (42.1 tok/s on a 262 K prompt) |
+| `Qwen4-ULTRA-512K` | 524 288 | `k8v4` | 0 | off | full 512K window, disk state (repeat 17.54 s vs 233.89 s cold) |
+| `Qwen4-HYBRID-32K` | 32 768 | `k8v4` | 2 | off | hybrid expert placement (74.3 tok/s decode) |
+| `Qwen4-ULTRA-768K` | 786 432 | `q4_0` | 0 | off | experimental, manual selection |
+| `Qwen4-ULTRA-1M` | 1 048 576 | `q4_0` | 0 | off | experimental, maximum window |
+
+`start.ps1` runs the server under `guard.py`: free RAM below 3072 MiB, commit charge at 85% or any GPU at 80 C stops
+it, and logs land in `logs\<timestamp>\`. Limits of the published numbers and of the long profiles:
+`engine/LIMITATIONS.md`.
 
 ## What is measured here
 
