@@ -27,7 +27,7 @@ hf auth login          # paste a write token from https://huggingface.co/setting
 The pack is one file plus the card, the licence and the checksums:
 
 ```powershell
-$repo = "zefstones/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3"
+$repo = "looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3"
 hf repo create $repo --repo-type model --private      # or omit --private for a public card
 hf upload $repo . . --repo-type model --commit-message "Add the Ada v3 pack and model card"
 ```

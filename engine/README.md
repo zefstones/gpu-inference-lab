@@ -30,7 +30,7 @@ Details, download links and the optional temperature sensor: `DEPENDENCIES.md`.
 
 1. **Download the model pack** `Qwen4-35B-A3B-UD-Q4_K_XL-v3.basalt`
    (38 071 502 743 bytes, SHA256 `9853A63C06722DD7D2E62D87670207D07086FCBB4B5F54B91280CD7CAFFA0733`) from
-   `https://huggingface.co/zefstones/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3` into `models\`.
+   `https://huggingface.co/looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3` into `models\`.
    Verify it (PowerShell):
 
    ```powershell
@@ -142,5 +142,5 @@ Python, CUDA or the VC++ redistributable for this, remove them through Apps & Fe
 * `LICENSES\` - MIT (Basalt, this launcher), Apache-2.0 (Qwen4 weights, Unsloth quantisation, the pack), third-party
   notices.
 * `LIMITATIONS.md` - what was measured, what was not, and what we do not promise.
-* The model pack's own page: `https://huggingface.co/zefstones/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3`.
+* The model pack's own page: `https://huggingface.co/looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3`.
 * Research repository: `https://github.com/zefstones/gpu-inference-lab`.

@@ -81,4 +81,4 @@ predicting what a 16 GB card cannot do is as useful as what it can.
   OpenCode config, dependencies, licences. Quick start in `engine/README.md`; what was actually run on it in
   `engine/RELEASE-NOTES.md`.
 * `model/` - the Hugging Face model card and SHA256 for the ready-to-run pack
-  `zefstones/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3` (38 071 502 743 bytes). The weights are not in this repository.
+  `looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3` (38 071 502 743 bytes). The weights are not in this repository.
