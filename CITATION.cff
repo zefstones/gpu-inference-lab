@@ -1,0 +1,61 @@
+cff-version: 1.2.0
+message: "If you use these measurements, patches or configurations, please cite this repository."
+title: "GPU Inference Lab: Qwen4-35B-A3B on consumer Ada (16 GB)"
+abstract: >-
+  Patches, launch profiles and measurements for running Qwen4-35B-A3B (UD-Q4_K_XL) on a single
+  16 GB consumer Ada card, with an engine build based on Basalt-Ada, the Ada Lovelace port of
+  Basalt. Includes seven launch profiles from 16K to 1M context, a 512K disk-state restore
+  measurement, a KV-cache precision study against a BF16 reference, and the negative results.
+  Research record, not a product.
+type: software
+authors:
+  - name: "GPU Inference Lab (zefstones)"
+    alias: "zefstones"
+    website: "https://github.com/zefstones"
+repository-code: "https://github.com/zefstones/gpu-inference-lab"
+url: "https://github.com/zefstones/gpu-inference-lab"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-06"
+keywords:
+  - qwen4
+  - moe
+  - quantization
+  - consumer-gpu
+  - nvidia-ada
+  - long-context
+  - inference-engine
+  - basalt
+references:
+  - type: software
+    title: "Basalt"
+    authors:
+      - family-names: "Gulfo"
+        given-names: "Jesus"
+    repository-code: "https://github.com/jesdga95/basalt"
+    license: MIT
+  - type: software
+    title: "Basalt-Ada (NVIDIA Ada Lovelace sm_89 port of Basalt)"
+    authors:
+      - name: "KurrynDev13"
+    repository-code: "https://github.com/KurrynDev13/Basalt-Ada"
+    version: "0.5.7"
+    license: MIT
+  - type: software
+    title: "Strata"
+    authors:
+      - name: "Niko1221 and contributors"
+    repository-code: "https://github.com/Niko1221/Strata"
+    license: MIT
+  - type: software
+    title: "Qwen4-35B-A3B"
+    authors:
+      - name: "Qwen team, Alibaba"
+    url: "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+    license: Apache-2.0
+  - type: software
+    title: "Unsloth Qwen4-35B-A3B GGUF (UD-Q4_K_XL)"
+    authors:
+      - name: "Unsloth"
+    url: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF"
+    license: Apache-2.0
