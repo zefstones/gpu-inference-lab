@@ -1,0 +1,17 @@
+Basalt-Ada - NVIDIA Ada Lovelace (sm_89) port and optimisation fork of Basalt.
+
+Author:  KurrynDev13
+Licence: MIT
+Source:  https://github.com/KurrynDev13/Basalt-Ada
+Base commit used by the published engine build: f6b27767
+
+The fork's LICENSE carries the upstream copyright notice of Basalt, and does not add a separate
+one of its own. That upstream notice is preserved unchanged in LICENSES/BASALT-MIT.txt:
+
+    Copyright (c) 2026 Jesus Gulfo
+    MIT - https://github.com/jesdga95/basalt
+
+The engine binary in this package is based on Basalt-Ada at the commit above, identified by an
+internal technical audit of the build. No cryptographic binary-to-source verification is claimed.
+Nothing here is a statement of endorsement by, or affiliation with, the Basalt or Basalt-Ada
+projects.

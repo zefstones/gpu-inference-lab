@@ -8,6 +8,7 @@ the engine, the model or a third party, it is named and linked.
 | Component | Origin | Licence | Included here? |
 |---|---|---|---|
 | **Basalt** engine (`jesdga95/basalt`) | upstream project, (c) 2026 Jesus Gulfo | MIT | No source; five patches against it |
+| **Basalt-Ada** (`KurrynDev13/Basalt-Ada`) | MIT fork of Basalt by KurrynDev13: Ada Lovelace (`sm_89`) port at base commit `f6b27767`; source of the Ada kernels, elastic KV cache and `qwen4exp` geometry used here | MIT (the fork's `LICENSE` carries the upstream notice) | No source; the published engine build is based on it |
 | **Strata** | upstream engine that Basalt forks, (c) 2026 Niko1221 and contributors | MIT | No |
 | **Adamant** | MIT fork of Basalt; reference for the Ada placement work | MIT | No |
 | **Qwen4-35B-A3B** | Alibaba Qwen | Apache-2.0 | No weights; link only |
@@ -29,7 +30,8 @@ Apache-2.0 model, so anyone may rebuild it from the publisher's files with the c
 | Capability | Where it comes from |
 |---|---|
 | Qwen4 architecture, 40 layers, 256 experts top-8, QSA sparse attention, GDN | **Qwen upstream** (model); implemented in the engine by **Basalt** |
-| Basalt engine, `qwen4exp` model family support | **Basalt upstream** (MIT) |
+| Basalt engine, `qwen4exp` model family support | **Basalt upstream** (MIT), reached here through **Basalt-Ada** |
+| Ada Lovelace (`sm_89`) port, elastic KV cache, `qwen4exp` geometry, PLE streaming | **Basalt-Ada** fork by KurrynDev13 (MIT) |
 | KV formats `int8`, `k8v4`, `q4_0`; 816/1 056 B per cell | **Basalt upstream** |
 | Hybrid MTP drafting, `--spec N`, draft acceptance accounting | **Basalt upstream**; the width fix for Qwen4's MTP tensors is **ours** (`patches/004`) |
 | Full-vocabulary drafter and the 2 048-entry proxy sidecar | **Basalt upstream** mechanism; the proxy size and the per-class `--spec` choice are outcomes of **our measurements** |
@@ -57,6 +59,11 @@ underlying mechanism is ours.
 
 * Basalt: MIT, (c) 2026 Jesus Gulfo. The patches are diffs against that work, distributed under the
   same MIT terms, with this notice.
+* Basalt-Ada: MIT, by KurrynDev13, a fork of Basalt whose `LICENSE` carries the upstream notice,
+  (c) 2026 Jesus Gulfo. The published engine build is based on it at commit `f6b27767`, identified
+  by an internal technical audit; no cryptographic binary-to-source verification is claimed. Our
+  changes on top of it are the patches under `patches/`, the launch profiles, the router
+  configuration and the documentation.
 * Strata: MIT, (c) 2026 Niko1221 and contributors.
 * Qwen4-35B-A3B: Apache-2.0, Alibaba Qwen. Any redistribution of the pack or its derivatives must
   carry the Apache-2.0 notice; we redistribute neither.

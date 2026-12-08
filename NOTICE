@@ -1,0 +1,94 @@
+GPU Inference Lab
+Copyright (c) 2026 GPU Inference Lab (zefstones)
+
+The LICENSE file in this repository is unchanged. It carries the MIT grant for the files authored
+here together with the third-party notices that were already in it; those notices are kept exactly
+as published, in place, and nothing in this file replaces them.
+
+This file adds component-level notices for third-party software and data that this work builds on
+or refers to. Third-party components remain under their own licences, listed below. Nothing in the
+MIT licence grants rights to third-party components, model weights, or names and trademarks.
+
+--------------------------------------------------------------------------------
+1. Basalt engine
+   Copyright (c) 2026 Jesus Gulfo
+   Licence: MIT
+   Source: https://github.com/jesdga95/basalt
+   Relationship: upstream engine. The engine build distributed here is based on Basalt-Ada
+   (item 2), a fork of Basalt. Patches under patches/ that were written against upstream Basalt
+   are distributed under the same MIT terms; patches/002 also carries the notice in item 3.
+
+2. Basalt-Ada - NVIDIA Ada Lovelace (sm_89) port and optimisation fork
+   Author: KurrynDev13
+   Licence: MIT (fork of Basalt; the fork's LICENSE carries the upstream copyright notice)
+   Source: https://github.com/KurrynDev13/Basalt-Ada
+   Base commit used: f6b27767
+   Relationship: the engine build distributed here is based on Basalt-Ada at that commit. The
+   Ada-specific kernels, elastic KV cache, qwen4exp geometry and PLE streaming come from that
+   fork. Our own changes on top of it are the patches under patches/, the launch profiles, the
+   router configuration and the documentation in this repository.
+   Provenance note: the base commit was identified by an internal technical audit of the build.
+   No cryptographic binary-to-source verification is claimed, and no claim is made about that
+   fork beyond its own licences.
+
+3. patches/002 - nested object key order
+   The any-order rule originates in Basalt pull request #1426 by wrongdoug, commit
+   6b49017cc31ca217e5f2e92e4d843890a2b948e3, MIT.
+   patches/002 is an adaptation: it keeps per-key state so that a repeated declared key is
+   rejected, and limits the any-order path to nested objects with at most four declared fields.
+   Distributed under the same MIT terms, with this notice. Original authorship is retained and
+   credited.
+
+4. Qwen4-35B-A3B
+   Copyright the Qwen team, Alibaba
+   Licence: Apache-2.0
+   Source: https://huggingface.co/Qwen/Qwen4-35B-A3B
+   Relationship: model architecture and weights. No weights are redistributed in this
+   repository.
+
+5. Unsloth UD-Q4_K_XL quantisation
+   Licence: Apache-2.0
+   Source: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+   Revision referenced: 85a51187d937d87d799be9a10fa30732ee31432c
+   Relationship: quantisation method and quantised tensors. The ready-to-run pack is a converted
+   derivative of these files and is distributed under Apache-2.0 by whoever redistributes it.
+
+6. Strata
+   Copyright (c) 2026 Niko1221 and the Strata contributors
+   Licence: MIT
+   Source: https://github.com/Niko1221/Strata
+   Relationship: upstream engine that Basalt forks. No Strata source is included in this
+   repository.
+
+7. Infernix, ggml, llama.cpp
+   Licence: Apache-2.0 (Infernix) and MIT (ggml, llama.cpp) as declared by their projects.
+   Relationship: kernels consumed through the Basalt engine.
+
+8. loopedqwen
+   Licence: MIT
+   Source: https://github.com/jasontitus/loopedqwen
+   Relationship: donor implementation for the Looped-Qwen4 port described in
+   RESEARCH-RESULTS.md. The port is not published; the idea and adapters are the donor's.
+
+9. SmallTide
+   Licence: MIT
+   Source: https://github.com/raspy135/SmallTide
+   Relationship: reference implementation. Referenced, not copied.
+
+10. Components deliberately NOT included
+    - Seppia: no licence file was found in its repository. No code, patch or excerpt is present
+      here; it is referenced by link and description only.
+    - BF16 fidelity reference dataset (jesdga/basalt-quality-v2): no licence was declared on the
+      dataset card we read. No dataset files are present; only aggregated metrics and a link.
+
+11. Trademarks
+    "Qwen" is a trademark of its owner and is used only for descriptive reference. "GPU Inference
+    Lab" and the Ada pack name are not licensed for use by third parties in product names or
+    branding.
+
+12. Apache-2.0 notice requirement for the model pack
+    Apache-2.0 section 4(d) applies to a redistributed work that includes a NOTICE file from the
+    upstream distribution. If the Qwen4 or Unsloth files you received carried a NOTICE, carry it
+    with your redistribution together with the attributions in items 4 and 5 above; if they
+    carried none, there is no upstream NOTICE to reproduce, and the attributions above are given
+    for clarity rather than as a substitute for a notice that does not exist.

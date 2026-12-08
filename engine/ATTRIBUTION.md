@@ -6,7 +6,7 @@ One rule: something is ours only when we made it. Everything else is named with 
 
 | Component | Author / origin | Licence | In this package |
 |---|---|---|---|
-| Basalt engine 0.5.7 (`bin\basalt.exe`, `serve\`, `tools\`) | Basalt project, (c) 2026 Jesus Gulfo - https://github.com/jesdga95/basalt, base commit `f6b27767fd4d04d6336fcb8596477fc5be25007d` | MIT (`LICENSES\BASALT-MIT.txt`, notices in `BASALT-THIRD-PARTY.txt`) | Yes, binary and Python server tree |
+| Basalt-Ada 0.5.7 (`bin\basalt.exe`, `serve\`, `tools\`) | MIT fork of Basalt by KurrynDev13 - https://github.com/KurrynDev13/Basalt-Ada, base commit `f6b27767fd4d04d6336fcb8596477fc5be25007d`; upstream Basalt, (c) 2026 Jesus Gulfo - https://github.com/jesdga95/basalt | MIT (`LICENSES\BASALT-MIT.txt`, `LICENSES\BASALT-ADA-NOTICE.txt`, notices in `BASALT-THIRD-PARTY.txt`) | Yes, binary and Python server tree; the Ada port, its kernels and the elastic KV cache come from that fork |
 | Grammar fix: control tokens constrained | Our diagnosis and patch (`patches/001` in the research repository) | MIT | Yes, compiled into the binary |
 | Grammar fix: nested tool-call keys in any order | **Adapted from upstream PR [Basalt #1426](https://github.com/jesdga95/basalt/pull/1426) by wrongdoug** (commit `6b49017`). The any-order rule is theirs; our delta keeps per-key state so a repeated declared key is rejected and limits the any-order path to nested objects with at most 4 declared fields | MIT | Yes, compiled into the binary |
 | Qwen4-35B-A3B weights | Qwen team, Alibaba (base model) | Apache-2.0 | Yes, inside the pack |
@@ -20,6 +20,10 @@ One rule: something is ours only when we made it. Everything else is named with 
 | `profiles\qwen4exp-40x256-upstream.prof` | Upstream Basalt placement for `qwen4exp`, used unchanged by `Qwen4-HYBRID-32K` | MIT | Yes |
 | Router configuration, seven profiles, thresholds | Ours, from the measurements in the research repository | MIT | Yes |
 | `start.ps1`, `setup.ps1`, `guard.py`, `opencode.json` | Ours, written for this package | MIT | Yes |
+
+The binary was traced to Basalt-Ada at the commit above by an internal technical audit of the build.
+No cryptographic binary-to-source verification is claimed, and nothing beyond the licences named in
+the table is asserted about that fork.
 
 ## What is ours in the numbers
 
