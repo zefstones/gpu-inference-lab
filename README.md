@@ -10,8 +10,9 @@
 🤗 **[Model pack on Hugging Face](https://huggingface.co/looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3)** · ⚡ **[Portable engine release](https://github.com/zefstones/gpu-inference-lab/releases/tag/engine-v1)** · Repository: https://github.com/zefstones/gpu-inference-lab
 
 Qwen4-35B-A3B (`qwen4exp`, 40 layers, 256 experts top-8) running locally on a single consumer
-NVIDIA Ada card with the [Basalt](https://github.com/jesdga95/basalt) engine, adapted and tuned
-on an RTX 4060 Ti 16 GB. This repository is a research record: patches, configuration, measurements
+NVIDIA Ada card with the [Basalt](https://github.com/jesdga95/basalt) engine through its
+[Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) Ada Lovelace port, tuned on an RTX 4060 Ti
+16 GB. This repository is a research record: patches, configuration, measurements
 and negative results. It is not a product and comes with no support commitment.
 
 ## Quick start
@@ -93,7 +94,7 @@ Two results are worth calling out because they are unusual for this card:
 | `ATTRIBUTION.md` | Where every capability came from, and the licence of every component |
 | `docs/` | Ready-to-post texts: release notes, Reddit, a note to Basalt's maintainers, an invitation to test on other Ada cards |
 
-## Quick start
+## Reading order
 
 1. `INSTALL.md` — toolchain, build, patch, pack, first run.
 2. `configs/profiles.md` — which of the seven profiles to use for what.
@@ -101,24 +102,44 @@ Two results are worth calling out because they are unusual for this card:
 
 ## Provenance in one paragraph
 
-The engine is Basalt (MIT), which forks Strata (MIT) and borrows kernels from Infernix, ggml and
-llama.cpp. QSA sparse attention, GDN, the MTP drafter, the KV formats, resident experts and PLE
-direct I/O are upstream engine features; the model architecture is Qwen's. What is ours: the Ada
-build and placement profile, the memory-threshold split in the RAM guard, the seven-profile router,
-the grammar fixes, the conversation snapshot path we verified at 512K, and the measurement work
-(including the negative results). `ATTRIBUTION.md` states each one line by line.
+The engine is Basalt (MIT) through the Basalt-Ada Ada Lovelace port (MIT, KurrynDev13) at base commit
+f6b27767, which forks Strata (MIT) and borrows kernels from Infernix, ggml and llama.cpp. QSA sparse attention, GDN, the MTP drafter, the KV formats, resident experts and PLE
+direct I/O are upstream engine features; the model architecture is Qwen's. What is ours: the placement profile and the 16 GB tuning, the memory-threshold split in the RAM
+guard, the seven-profile router, the grammar fixes, the conversation snapshot path we verified at
+512K, and the measurement work (including the negative results). `ATTRIBUTION.md` states each one
+line by line.
 
 ## Licence
 
-Our own files (patches, configuration, documentation, tools) are released under **MIT**.
-Upstream components keep their own licences — see `ATTRIBUTION.md`. Model weights are **not**
-included; Qwen4-35B-A3B is Apache-2.0 and is downloaded from its publisher.
+Our own files (patches, configuration, documentation, tools) are released under **MIT** — see
+`LICENSE`, which is unchanged. Upstream components keep their own licences — see `ATTRIBUTION.md`
+for the component-by-component map, and `NOTICE` for the notices that must travel with copies.
+Model weights are **not** included; Qwen4-35B-A3B is Apache-2.0 and is downloaded from its
+publisher.
+
+MIT permits commercial use, modification and redistribution. It does not transfer copyright, and it
+does not grant rights to the project name or to any third-party component.
+
+## Commercial licensing
+
+No broader licence is required for the code in this repository: it is MIT, and commercial use is
+already permitted.
+
+Licensing of separately distributed components, if any, is arranged individually and in writing.
+Enquiries: zefstones@gmail.com.
+
+No paid services are offered: no audits, no retainers, no consulting, no maintenance plans. No
+support, SLA, response-time commitment or obligation of any kind is offered or implied by this
+repository, by the sponsorship and donation links, or by any reply to an enquiry.
 
 ## Status
 
 **Not yet built from this package.** The build described in `INSTALL.md` comes from our working
 tree; it has not been reproduced by applying this package to a fresh checkout (see the last section of
 `INSTALL.md`). Patch applicability is checked, the build is not.
+
+This is why nothing here is offered as a supported build: a written agreement is required before
+any commitment exists, and none is offered by default.
 
 Research work, frozen. Negative results are published alongside the positive ones on purpose:
 predicting what a 16 GB card cannot do is as useful as what it can.
@@ -130,3 +151,29 @@ predicting what a 16 GB card cannot do is as useful as what it can.
   `engine/RELEASE-NOTES.md`.
 * `model/` - the Hugging Face model card and SHA256 for the ready-to-run pack
   `looch/Qwen4-35B-A3B-UD-Q4_K_XL-Ada-v3` (38 071 502 743 bytes). The weights are not in this repository.
+
+## Citation
+
+If you use these measurements or profiles, cite the repository — `CITATION.cff` provides a
+ready-made entry, and GitHub shows a "Cite this repository" button.
+
+## Contributing
+
+Corrections and additional measurements are welcome; see `CONTRIBUTING.md`. Commits need a DCO
+sign-off (`git commit -s`). Contributions that contain code from projects without a licence cannot
+be merged.
+
+## Not affiliated
+
+This project is not affiliated with, sponsored by or endorsed by the Qwen team, Alibaba, Unsloth,
+Basalt, Basalt-Ada or Strata. "Qwen" is a trademark of its owner and is used descriptively only.
+
+## Supporting the work
+
+Everything here is free, MIT and without obligations. If it saved you time and you want to say so,
+there is a tip jar:
+
+- **Ko-fi** — https://ko-fi.com/zefstones
+
+Support is voluntary. It buys nothing: no priority, no licence, support, SLA or influence over what
+gets tested next. There is no paid tier, no plan and no reward.
